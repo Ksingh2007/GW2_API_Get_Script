@@ -142,7 +142,7 @@ def classify(path, flags):
     # 'static' - download by defult
     # 'dynamic' - optional download
     # 'skip' - never download
-    
+
     if flags & ALWAYS_SKIP_FLAGS:
         return "skip", "auth / disabled", None
     
@@ -160,6 +160,20 @@ def classify(path, flags):
             return "dynamic", "Dynamic", group
 
     return "static", None, None
+
+def build_plan():
+# Ask the API for every endpoint and sort them using classify
+    plan = []
+    for path, flags in list_endpoint():
+        category, reason, group = classify(path, flags)
+        plan.append({
+            "path": path,
+            "locale_aware": "l" in flags,
+            "category": category,
+            "reason": reason,
+            "group": group,
+        })
+    return plan
 
 def fetch_all(path, ids, lang):
     status, body, headers = fetch(path, page=0, page_size=PAGE_SIZE, lang = lang)
