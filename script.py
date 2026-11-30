@@ -234,57 +234,50 @@ def download(name, folder, lang):
     
     return True
 
-def run(langs, out_root, include_dynamic):
-    endpoints = list_endpoint()
-    print(f"{len(endpoints)} endpoints listed by /v2")
+def run(langs, out_root, include_dynamic=False, selected=None, include_common=True):
+    #download endpoints
+    if selected is None:
+        endpoints = build_plan()
+        print(f"{len(endpoints)} endpoints listed by /v2")
 
-    wanted = []
+        selected = []
+        for e in endpoints:
+            if e["category"] == "static" or (e["category"] == "dynamic" and include_dynamic):
+                selected.append(e)
+            else:
+                print(f" - {e['path']}: skipped ({e['reason']})")
 
-    for path, flags in endpoints:
-        if flags & ALWAYS_SKIP_FLAGS:
-            print(f" - {path}: skipped (auth / disabled)")
+        print(f"{len(selected)} endpoints to downalod\n")
+
+    wanted = [(e["path"], e["locale_aware"]) for e in selected]
+    wanted_paths = {path for path, w in wanted}
+
+    if include_common:
+        common = out_root / "common"
+        common.mkdir(parents=True, exist_ok=True)
+        print("[common] language-independent endpoints")
+        for path, locale_aware in wanted:
+            if not locale_aware:
+                download(path, common, None)
+
+        if "emblem" in wanted_paths:
+            status, body, h = fetch("/v2/emblem")
+            if status == 200 and isinstance(body, list):
+                for sub in body:
+                    if isinstance(sub, str):
+                        download(f"emblem/{sub}", common, None)
         
-        elif path.startswith(AUTH_PREFIXES):
-            print(f" - {path}: skipped (account data)")
-
-        elif ":" in path:
-            print(f" - {path}: skipped (needs id)")
-
-        elif path in NEVER_FETCH:
-            print(f" - {path}: skipped (parent/ needs search term)")
-
-        elif not include_dynamic and path.startswith(DYNAMIC_ENDPOINTS):
-            print(f" - {path}: skipped (dynamic)")
-
-        else: 
-            wanted.append((path, "l" in flags ))
-
-    print(f"{len(wanted)} enpoints to download\n")
-
-    common = out_root / "common"
-    common.mkdir(parents=True, exist_ok=True)
-    print("[common] language-independent endpoints")
-    for path, locale_aware in wanted:
-        if not locale_aware:
-            download(path, common, None)
-
-    status, body, _ = fetch("/v2/emblem")
-    if status == 200 and isinstance(body, list):
-        for sub in body:
-            if isinstance(sub, str):
-                download(f"emblem/{sub}", common, None)
-
-    for lang in langs: 
+    for lang in langs:
         folder = out_root / lang
-        folder.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True , exist_ok=True)
         print(f"\n[{lang}] locale_aware endpoints")
-        
+
         for path, locale_aware in wanted:
             if locale_aware:
                 download(path, folder, lang)
 
         cont_file = out_file(folder, "continents")
-        if cont_file.exists():
+        if "continents" in wanted_paths and cont_file.exists():
             continents = json.loads(cont_file.read_text(encoding="utf-8"))
             for c in continents:
                 cid = c["id"] if isinstance(c, dict) else c
@@ -297,6 +290,8 @@ def run(langs, out_root, include_dynamic):
                     print(f" + {name} saved")
                 else:
                     print(f" - {name} skipped (status {status})")
+
+
 
 class Tee: # Takes output and sends it to both terminal and a log file
     def __init__(self, *streams):
