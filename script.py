@@ -190,8 +190,15 @@ def fetch_all(path, ids, lang):
                 break
 
             results.extend(body)
+
+        expected = headers.get("X-Result-Total")
+        if expected is not None and len(results) != int(expected):
+            print(f"Error: {path} returned {len(results)} of {expected} entries", file=sys.stderr)
+            return None
+        
         return results
 
+#Pagination did not work so we ask for ids in chucks
     results = []
 
     for i in range (0, len(ids), PAGE_SIZE):
@@ -201,8 +208,17 @@ def fetch_all(path, ids, lang):
         if status == 200 and isinstance(body, list):
             results.extend(body)
 
+        elif status == 206 and isinstance(body, list):
+            results.extend(body)
+            print(f"Warning: {path} retuened {len(body)} of {len(chunk)} ids in one chunk", file=sys.stderr)
+
+        elif not results and status in (400, 404):
+            return ids 
+
         else:
-            return ids
+            print(f" Error fetching id chuck {i} of {path}, status code {status}", file=sys.stderr)
+            return None
+        
     return results
 
 # Build Path
@@ -227,6 +243,10 @@ def download(name, folder, lang):
 
     if isinstance(body, list) and body:
         body = fetch_all(f"/v2/{name}", body, lang)
+
+        if body is None:
+            print(f"    - {name}: skipped (download incomplete)")
+            return False  
 
     save(folder, name, body)
     count = len(body) if isinstance(body,(list, dict)) else 1
@@ -286,7 +306,11 @@ def run(langs, out_root, include_dynamic=False, selected=None, include_common=Tr
                     continue
                 status, floor_ids, _ = fetch(f"/v2/{name}")
                 if status == 200 and isinstance(floor_ids, list):
-                    save(folder, name, fetch_all(f"/v2/{name}", floor_ids, lang))
+                    floors = fetch_all(f"/v2/{name}", floor_ids, lang)
+                    if floors is None:
+                        print(f" - {name} skipped (download incomplete)")
+                        continue
+                    save(folder, name, floors)
                     print(f" + {name} saved")
                 else:
                     print(f" - {name} skipped (status {status})")
