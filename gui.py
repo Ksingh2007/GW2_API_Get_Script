@@ -37,3 +37,16 @@ class QueueWriter:
 
     def flush(self):
         pass
+
+
+def open_path(path):
+    try:
+        if sys.platform == "win32":
+            os.startfile(path)
+        elif sys.platform == "darwin":
+            subprocess.run(["open", str(path)])
+        else:
+            subprocess.run(["xdg-open", str(path)])
+    except Exception as e:
+        messagebox.showerror("GW2 API Downloader", f"Could not open {path}\n{e}")
+
