@@ -26,3 +26,14 @@ LANGUAGES = {
     "fr": "French",
     "zh": "Chinese",
 }
+
+class QueueWriter:
+    def __init__(self, q):
+        self.q = q
+
+    def write(self, text):
+        if text:
+            self.q.put(("log", text))
+
+    def flush(self):
+        pass
