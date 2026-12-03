@@ -50,3 +50,14 @@ def open_path(path):
     except Exception as e:
         messagebox.showerror("GW2 API Downloader", f"Could not open {path}\n{e}")
 
+def work(q, langs, out_root, selected, include_common):
+    try:
+        print(f"Languages: {', '.join(langs) or 'none'} | endpoints ticked: {len(selected)}")
+        script.run(langs, out_root, selected=selected, include_common=include_common)
+        print("\nDone.")
+    except script.Cancelled:
+        print("\nStopped by user.")
+    except Exception:
+        traceback.print_exc()
+    finally:
+        q.put(("done", None))
