@@ -61,3 +61,31 @@ def work(q, langs, out_root, selected, include_common):
         traceback.print_exc()
     finally:
         q.put(("done", None))
+
+class App:
+    '''The window, it is a class so the buttons can all share the same variables.'''
+    def __init__(self, root, plan):
+        self.root = root
+        self.selectable = [e for e in plan if e["category"]in ("static", "dynamic")]
+        self.static = [e for e in self.selectable if e["category"] == "static"]
+        self.dynamic = [e for e in self.selectable if e["category"] == "dynamic"]
+
+        self.out_var = tk.StringVar(value="gw2_data")
+        self.lang_vars = {code: tk.BooleanVar(value=(code == "en")) for code in LANGUAGES}
+        self.common_var = tk.BooleanVar(value=True)
+        self.dynamic_var = tk.BooleanVar(value=False)
+        self.ep_vars = {e["path"]: tk.BooleanVar(value=(e["category"] == "static")) for e in self.selectable}
+
+        self.queue = queue.Queue()
+        self.worker = None
+        self.log_file = None
+        self.log_path = None
+        self.out_root = None
+        self.started_at = 0.0
+        self.poll_id = None
+
+        '''Actions to build the window'''
+        self.build_window()
+        self.poll_queue()
+        root.protocol("WM_DELETE_WINDOW", self.on_close)
+
