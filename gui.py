@@ -89,3 +89,30 @@ class App:
         self.poll_queue()
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
+    def build_window(self):
+        root = self.root
+        root.title("GW2 API Downloader")
+
+        top = ttk.Frame(root, padding=10)
+        top.pack(fill="x")
+
+        left = ttk.Frame(top)
+        left.pack(side="left", anchor="n")
+
+        out_box = ttk.LabelFrame(left, text="Output folder", padding=8)
+        out_box.pack(fill="x", pady=(0, 8))
+        ttk.Entry(out_box, textvariable=self.out_var, width=26).pack(side="left")
+        ttk.Button(out_box, text="Browse", command=self.browse).pack(side="left", padx=(6, 0))
+
+        lang_box = ttk.LabelFrame(left, text="Languages", padding=8)
+        lang_box.pack(fill="x", pady=(0, 8))
+        for code, name in LANGUAGES.items():
+            ttk.Checkbutton(lang_box, text=f"{name} ({code})", variable=self.lang_vars[code]).pack(anchor="w")
+
+        opt_box = ttk.LabelFrame(left, text="Options", padding=8)
+        opt_box.pack(fill="x")
+        ttk.Checkbutton(opt_box, text="Language-independent data (common)", variable=self.common_var).pack(anchor="w")
+        ttk.Checkbutton(opt_box, text="Include dynamic endpoints", variable=self.dynamic_var, command=self.on_dynamic_toggle).pack(anchor="w")
+
+        right = ttk.LabelFrame(top, text="Endpoints to Download", padding=8)
+        right.pack(side="left", fill="both", expand=True, padx=(10, 0))
