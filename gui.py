@@ -180,3 +180,24 @@ class App:
             self.root.bind_all(sequence, on_wheel, add="+")
 
         return
+
+    #Smaller Buttons
+    def browse(self):
+        folder = filedialog.askdirectory(title="Choose the output Folder")
+        if folder:
+            self.out_var.set(folder)
+
+    def on_dynamic_toggle(self):
+        #one click ticks or unticks every dynamic endpoint in the list
+        ticked = self.dynamic_var.get()
+        for e in self.dynamic:
+            self.ep_vars[e["path"]].set(ticked)
+
+    def select_static(self):
+        for e in self.static:
+            self.ep_vars[e["path"]].set(True)
+
+    def clear_all(self):
+        for var in self.ep_vars.values():
+            var.set(False)
+        self.dynamic_var.set(False)
