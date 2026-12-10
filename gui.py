@@ -135,4 +135,19 @@ class App:
         select_row.pack(fill="x", pady=(8, 0))
         ttk.Button(select_row, text="Select All (Static)", command=self.select_static).pack(side="left")
         ttk.Button(select_row, text="Clear All", command=self.clear_all).pack(side="left", padx=(6,0))
-        
+
+        #button
+        row = ttk.Frame(root, padding=(10, 0))
+        row.pack(fill="x")
+        self.start_btn = ttk.Button(row, text="Start", command=self.start)
+        self.start_btn.pack(side="left")
+        self.stop_btn = ttk.Button(row, text="Stop", command=self.stop, state="disabled")
+        self.stop_btn.pack(side="left", padx=(6, 0))
+        self.log_btn = ttk.Button(row, text="Open Log", state="disabled", command=lambda: open_path(self.log_path))
+        self.dir_btn = ttk.Button(row, text="Open Folder", state="disabled", command=lambda: open_path(self.out_root))
+        self.dir_btn.pack(side="left", padx=(6,0))
+        ttk.Button(row, text="Exit", command=self.on_close).pack(side="right")
+
+        #log box
+        self.log_box = ScrolledText(root, height=14, state="disabled", wrap="word")
+        self.log_box.pack(fill="both", expand=True, padx=10, pady=10)
