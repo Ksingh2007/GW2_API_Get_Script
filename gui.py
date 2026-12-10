@@ -63,7 +63,7 @@ def work(q, langs, out_root, selected, include_common):
         q.put(("done", None))
 
 class App:
-    '''The window, it is a class so the buttons can all share the same variables.'''
+#The window, it is a class so the buttons can all share the same variables.
     def __init__(self, root, plan):
         self.root = root
         self.selectable = [e for e in plan if e["category"]in ("static", "dynamic")]
@@ -89,6 +89,7 @@ class App:
         self.poll_queue()
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
+#Building the Window
     def build_window(self):
         root = self.root
         root.title("GW2 API Downloader")
@@ -96,6 +97,7 @@ class App:
         top = ttk.Frame(root, padding=10)
         top.pack(fill="x")
 
+        #Left Side
         left = ttk.Frame(top)
         left.pack(side="left", anchor="n")
 
@@ -114,5 +116,23 @@ class App:
         ttk.Checkbutton(opt_box, text="Language-independent data (common)", variable=self.common_var).pack(anchor="w")
         ttk.Checkbutton(opt_box, text="Include dynamic endpoints", variable=self.dynamic_var, command=self.on_dynamic_toggle).pack(anchor="w")
 
+        #Right Side
         right = ttk.LabelFrame(top, text="Endpoints to Download", padding=8)
         right.pack(side="left", fill="both", expand=True, padx=(10, 0))
+
+        list_area = ttk.Frame(right)
+        list_area.pack(fill="both", expand="True")
+        inner = self.make_scrollable(list_area)
+
+        bold = tkfont.nametofont("TkDefaultFont").copy()
+        bold.configure(weight="bold")
+
+        ttk.Label(inner, text="Static Data", font=bold).pack(anchor="w")
+        for e in self.static:
+            ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]]).pack(anchor="w")
+
+        select_row = ttk.Frame(right)
+        select_row.pack(fill="x", pady=(8, 0))
+        ttk.Button(select_row, text="Select All (Static)", command=self.select_static).pack(side="left")
+        ttk.Button(select_row, text="Clear All", command=self.clear_all).pack(side="left", padx=(6,0))
+        
