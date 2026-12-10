@@ -201,3 +201,24 @@ class App:
         for var in self.ep_vars.values():
             var.set(False)
         self.dynamic_var.set(False)
+
+    #Log box
+    def append_log(self, text):
+        self.log_box.configure(state="normal")
+        self.log_box.insert("end", text)
+        self.log_box.see("end")
+        self.log_box.configure(state="disabled")
+
+    def poll_queue(self):
+        #take anything downloaded and put it into the log box
+        try:
+            while True:
+                kind, payload = self.queue.get_nowait()
+                if kind == "log":
+                    self.append_log(payload)
+                elif kind == "done":
+                    self.finish()
+        except queue.Empty:
+            pass
+        self.poll_id = self.root.after(100, self.poll_queue)
+    
