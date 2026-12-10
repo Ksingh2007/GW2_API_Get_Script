@@ -151,3 +151,17 @@ class App:
         #log box
         self.log_box = ScrolledText(root, height=14, state="disabled", wrap="word")
         self.log_box.pack(fill="both", expand=True, padx=10, pady=10)
+
+    def make_scrollable(self, parent):
+        #A box that scrolls
+        canvas = tk.Canvas(parent, width=380, height=330, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(parent, orient="vertical", command=canvas.yview)
+        inner = ttk.Frame(canvas)
+
+        inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=inner, anchor="w")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+    
