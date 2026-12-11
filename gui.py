@@ -278,7 +278,7 @@ class App:
         self.set_running(True)
         self.worker = threading.Thread(
             target=work,
-            args = (self.queue, langs, self.out_root, self.selectable, include_common)
+            args = (self.queue, langs, self.out_root, self.selectable, include_common),
             daemon=True,
         )
         self.worker.start()
@@ -300,7 +300,7 @@ class App:
         self.dir_btn.configure(state="normal")
 
     def on_close(self):
-        if self.worker is not None self.worker.is_alive():
+        if self.worker is not None and self.worker.is_alive():
             script.stop_event.set()
             self.worker.join(timeout=10) # Give it time to notice the stop
         self.end_logging()
