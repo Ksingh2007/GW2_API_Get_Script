@@ -179,7 +179,7 @@ class App:
         for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.root.bind_all(sequence, on_wheel, add="+")
 
-        return
+        return inner
 
     #Smaller Buttons
     def browse(self):
@@ -278,7 +278,7 @@ class App:
         self.set_running(True)
         self.worker = threading.Thread(
             target=work,
-            args = (self.queue, langs, self.out_root, self.selectable, include_common),
+            args = (self.queue, langs, self.out_root, selected, include_common),
             daemon=True,
         )
         self.worker.start()
@@ -290,7 +290,7 @@ class App:
 
     def finish(self):
         elapsed = int(time.time() - self.started_at)
-        hours, rest = divmod(rest, 3600)
+        hours, rest = divmod(elapsed, 3600)
         minutes, seconds = divmod(rest, 60)
         print(f"it took {hours:02}:{minutes:02}:{seconds:02}")
         print(f"Log saved to {self.log_path}")
@@ -306,7 +306,7 @@ class App:
         self.end_logging()
         if self.poll_id is not None:
             self.root.after_cancel(self.poll_id) #Stop the timer
-        self.root.destory()
+        self.root.destroy()
 
 def main():
     if sys.platform == "win32":
