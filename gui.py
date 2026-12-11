@@ -283,4 +283,28 @@ class App:
         )
         self.worker.start()
 
+    def stop(self):
+        script.stop_event.set()
+        self.stop_btn.configure(state="disabled")
+        print("Stopping...")
+
+    def finish(self):
+        elapsed = int(time.time() - self.started_at)
+        hours, rest = divmod(rest, 3600)
+        minutes, seconds = divmod(rest, 60)
+        print(f"it took {hours:02}:{minutes:02}:{seconds:02}")
+        print(f"Log saved to {self.log_path}")
+        self.end_logging()
+        self.set_running(False)
+        self.log_btn.configure(state="normal")
+        self.dir_btn.configure(state="normal")
+
+    def on_close(self):
+        if self.worker is not None self.worker.is_alive():
+            script.stop_event.set()
+            self.worker.join(timeout=10) # Give it time to notice the stop
+        self.end_logging()
+        if self.poll_id is not None:
+            self.root.after_cancel(self.poll_id) #Stop the timer
+        self.root.destory()
     
