@@ -307,4 +307,31 @@ class App:
         if self.poll_id is not None:
             self.root.after_cancel(self.poll_id) #Stop the timer
         self.root.destory()
-    
+
+def main():
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwarness(1)
+        except Exception:
+            pass
+    root = tk.Tk()
+    root.withdraw()
+    if sys.platform != "win32":
+        ttk.Style().theme_use("clam")
+
+    try:
+        plan = script.build_plan()
+    except (SystemExit, Exception) as e:
+        messagebox.showerror("GW2 API Downloader",
+                             f"Could not load the endpoint list: \n{e}\n\n"
+                             "Check your internet connection and try again.")
+        root.destroy()
+        return
+
+    App(root, plan)
+    root.deiconify()
+    root.mainloop()
+
+if __name__ == "__main__":
+    main()
