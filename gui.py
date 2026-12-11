@@ -221,4 +221,66 @@ class App:
         except queue.Empty:
             pass
         self.poll_id = self.root.after(100, self.poll_queue)
+
+    #Start / Stop / Finish
+
+    def set_running(self, running):
+        self.start_btn.configure(state="disabled" if running else "normal")
+        self.stop_btn.configure(state="normal" if running else "disabled")
+
+    def end_logging(self):
+        #Put print() back to normal and clsoe the log file
+        sys.stdout = sys.__stdout__
+        sys.stderr = sys.__stderr__
+        if self.log_file:
+            self.log_file.close()
+            self.log_file = None
+
+    def start(self):
+        langs = [code for code in LANGUAGES if self.lang_vars[code].get()]
+        include_common = self.common_var.get()
+        selected = [e for e in self.selectable if self.ep_vars[e["path"]].get()]
+
+        will_download = [
+            e for e in selected
+            if (e["locale_aware"] and langs) or (not e["locale_aware"] and include_common)
+        ]
+
+        if not will_download:
+            messagebox.showinfo(
+                "Nothing Selected",
+                "Nothing to Download with These Settings. \n \n"
+                "Tick at least one Endpoint, and either a language or the\n"
+                "language-independent option"
+            )
+            return
+        try:
+            self.out_root = Path(self.out_var.get().strip() or "gw2_data")
+            self.out_root.mkdir(parents=True, exist_ok=True)
+            stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+            self.log_path = self.out_root / f"download_log_{stamp}.txt"
+            self.log_file = open(self.log_path, "w", encoding="utf-8")
+        except OSError as e:
+            messagebox.showerror("GW2 API Downloader",
+                                 f"Could not create the output folder or log file: \n{e}")
+            return
+
+        self.log_box.configure(state="normal")
+        self.log_box.delete("1.0", "end")
+        self.log_box.configure(state="disabled")
+        self.log_btn.configure(state="disabled")
+        self.dir_btn.configure(state="disabled")
+
+        #Everything printed after this goes to the log box AND the log fle
+
+        script.stop_event.clear()
+        self.started_at = time.time()
+        self.set_running(True)
+        self.worker = threading.Thread(
+            target=work,
+            args = (self.queue, langs, self.out_root, self.selectable, include_common)
+            daemon=True,
+        )
+        self.worker.start()
+
     
