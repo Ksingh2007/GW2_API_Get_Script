@@ -1,9 +1,14 @@
+"""
+GW2 Data Downloader
+"""
+
 import json
 import time # have a rest time between requests to avoid rate limiting
 import sys
 import argparse
 import re
 import requests # to make http requests to the API
+import threading # allow the script to run in the background
 import traceback 
 from pathlib import Path # build files and folders
 
@@ -15,15 +20,14 @@ PAGE_SIZE = 200 # The maximum page size for the API is 300, so we will use that 
 
 
 # Endpoints in which data is not static and needs to be updated frequently or on a seasonal basis.
-DYNAMIC_ENDPOINTS = (
-    "commerce/",
-    "wvw/matches",
-    "wvw/guilds",
-    "wvw/timers",
-    "achievements/daily",
-    "events-state",
-    "wizardsvault"
-)
+DYNAMIC_GROUPS = {
+    "Trading Post": ("commerce/",),
+    "WVW live data": ("wvw/matches", "wvw/guilds", "wvw/timers",),
+    "Daily / Seasonal": ("achievements/daily", "events-state", "wizardsvault",),
+    # Unsure if wizardsvault keeps old entries or they are removed -- needs to be compared with past entries to proceed on putting it into static 
+}
+
+DYNAMIC_ENDPOINTS = tuple(p for prefixs in DYNAMIC_GROUPS.values() for p in prefixs)
 
 # Endpoint flags -
 # a - needs a auth key
@@ -53,10 +57,21 @@ NEVER_FETCH = {
 session = requests.Session()
 session.headers["X-Schema-Version"] = "latest" # Get the latest version
 
+# Button for GUI to stop the script checked by get() before getting a endpoint
+# Unwinds out of whatever endpoint is being downloaded WITHOUT saving it
+# A stopped download never leaves a half-finished file behind.
+stop_event = threading.Event()
+
+class Cancelled(Exception):
+    pass
+
 def get(path, **params):
     url = f"{API}/{path.lstrip('/')}"
 
     for attempts in range(6):
+        if stop_event.is_set():
+            raise Cancelled()
+            
         try:
             output = session.get(url, params=params, timeout=60)
         except requests.exceptions.RequestException as e:
@@ -123,6 +138,43 @@ def list_endpoint(): # Discovers and lists all available enpoints
 
     return endpoints
 
+def classify(path, flags):
+    # 'static' - download by defult
+    # 'dynamic' - optional download
+    # 'skip' - never download
+
+    if flags & ALWAYS_SKIP_FLAGS:
+        return "skip", "auth / disabled", None
+    
+    if path.startswith(AUTH_PREFIXES):
+        return "skip", "Account Data", None
+    
+    if ":" in path:
+        return "skip", "Needs IDs", None
+    
+    if path in NEVER_FETCH:
+        return "skip", "Parent/ needs search term", None
+
+    for group, prefixes in DYNAMIC_GROUPS.items():
+        if path.startswith(prefixes):
+            return "dynamic", "Dynamic", group
+
+    return "static", None, None
+
+def build_plan():
+# Ask the API for every endpoint and sort them using classify
+    plan = []
+    for path, flags in list_endpoint():
+        category, reason, group = classify(path, flags)
+        plan.append({
+            "path": path,
+            "locale_aware": "l" in flags,
+            "category": category,
+            "reason": reason,
+            "group": group,
+        })
+    return plan
+
 def fetch_all(path, ids, lang):
     status, body, headers = fetch(path, page=0, page_size=PAGE_SIZE, lang = lang)
 
@@ -138,8 +190,15 @@ def fetch_all(path, ids, lang):
                 break
 
             results.extend(body)
+
+        expected = headers.get("X-Result-Total")
+        if expected is not None and len(results) != int(expected):
+            print(f"Error: {path} returned {len(results)} of {expected} entries", file=sys.stderr)
+            return None
+        
         return results
 
+#Pagination did not work so we ask for ids in chucks
     results = []
 
     for i in range (0, len(ids), PAGE_SIZE):
@@ -149,8 +208,17 @@ def fetch_all(path, ids, lang):
         if status == 200 and isinstance(body, list):
             results.extend(body)
 
+        elif status == 206 and isinstance(body, list):
+            results.extend(body)
+            print(f"Warning: {path} retuened {len(body)} of {len(chunk)} ids in one chunk", file=sys.stderr)
+
+        elif not results and status in (400, 404):
+            return ids 
+
         else:
-            return ids
+            print(f" Error fetching id chuck {i} of {path}, status code {status}", file=sys.stderr)
+            return None
+        
     return results
 
 # Build Path
@@ -176,63 +244,60 @@ def download(name, folder, lang):
     if isinstance(body, list) and body:
         body = fetch_all(f"/v2/{name}", body, lang)
 
+        if body is None:
+            print(f"    - {name}: skipped (download incomplete)")
+            return False  
+
     save(folder, name, body)
     count = len(body) if isinstance(body,(list, dict)) else 1
     print(f" + {name}: saved ({count} entries)")
     
     return True
 
-def run(langs, out_root, include_dynamic):
-    endpoints = list_endpoint()
-    print(f"{len(endpoints)} endpoints listed by /v2")
+def run(langs, out_root, include_dynamic=False, selected=None, include_common=True):
+    #download endpoints
+    if selected is None:
+        endpoints = build_plan()
+        print(f"{len(endpoints)} endpoints listed by /v2")
 
-    wanted = []
+        selected = []
+        for e in endpoints:
+            if e["category"] == "static" or (e["category"] == "dynamic" and include_dynamic):
+                selected.append(e)
+            else:
+                print(f" - {e['path']}: skipped ({e['reason']})")
 
-    for path, flags in endpoints:
-        if flags & ALWAYS_SKIP_FLAGS:
-            print(f" - {path}: skipped (auth / disabled)")
+        print(f"{len(selected)} endpoints to downalod\n")
+
+    wanted = [(e["path"], e["locale_aware"]) for e in selected]
+    wanted_paths = {path for path, w in wanted}
+
+    if include_common:
+        common = out_root / "common"
+        common.mkdir(parents=True, exist_ok=True)
+        print("[common] language-independent endpoints")
+        for path, locale_aware in wanted:
+            if not locale_aware:
+                download(path, common, None)
+
+        if "emblem" in wanted_paths:
+            status, body, h = fetch("/v2/emblem")
+            if status == 200 and isinstance(body, list):
+                for sub in body:
+                    if isinstance(sub, str):
+                        download(f"emblem/{sub}", common, None)
         
-        elif path.startswith(AUTH_PREFIXES):
-            print(f" - {path}: skipped (account data)")
-
-        elif ":" in path:
-            print(f" - {path}: skipped (needs id)")
-
-        elif path in NEVER_FETCH:
-            print(f" - {path}: skipped (parent/ needs search term)")
-
-        elif not include_dynamic and path.startswith(DYNAMIC_ENDPOINTS):
-            print(f" - {path}: skipped (dynamic)")
-
-        else: 
-            wanted.append((path, "l" in flags ))
-
-    print(f"{len(wanted)} enpoints to download\n")
-
-    common = out_root / "common"
-    common.mkdir(parents=True, exist_ok=True)
-    print("[common] language-independent endpoints")
-    for path, locale_aware in wanted:
-        if not locale_aware:
-            download(path, common, None)
-
-    status, body, _ = fetch("/v2/emblem")
-    if status == 200 and isinstance(body, list):
-        for sub in body:
-            if isinstance(sub, str):
-                download(f"emblem/{sub}", common, None)
-
-    for lang in langs: 
+    for lang in langs:
         folder = out_root / lang
-        folder.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True , exist_ok=True)
         print(f"\n[{lang}] locale_aware endpoints")
-        
+
         for path, locale_aware in wanted:
             if locale_aware:
                 download(path, folder, lang)
 
         cont_file = out_file(folder, "continents")
-        if cont_file.exists():
+        if "continents" in wanted_paths and cont_file.exists():
             continents = json.loads(cont_file.read_text(encoding="utf-8"))
             for c in continents:
                 cid = c["id"] if isinstance(c, dict) else c
@@ -241,10 +306,16 @@ def run(langs, out_root, include_dynamic):
                     continue
                 status, floor_ids, _ = fetch(f"/v2/{name}")
                 if status == 200 and isinstance(floor_ids, list):
-                    save(folder, name, fetch_all(f"/v2/{name}", floor_ids, lang))
+                    floors = fetch_all(f"/v2/{name}", floor_ids, lang)
+                    if floors is None:
+                        print(f" - {name} skipped (download incomplete)")
+                        continue
+                    save(folder, name, floors)
                     print(f" + {name} saved")
                 else:
                     print(f" - {name} skipped (status {status})")
+
+
 
 class Tee: # Takes output and sends it to both terminal and a log file
     def __init__(self, *streams):
@@ -274,7 +345,7 @@ def main():
     log_path = out_root / f"download_log_{stamp}.txt"
     log_file = open(log_path, "w", encoding="utf-8")
     sys.stdout = Tee(sys.__stdout__, log_file)
-    sys.stdout = Tee(sys.__stderr__, log_file)
+    sys.stderr = Tee(sys.__stderr__, log_file)
     
     try:
         print(f"Language: {', '.join(args.lang)} | include dynamic: {args.include_dynamic}")
@@ -299,7 +370,7 @@ def main():
         print("it took", formatted_time, "time")
 
         sys.stdout = sys.__stdout__
-        sys.stdout = sys.__stderr__
+        sys.stderr = sys.__stderr__
         log_file.close()
         print(f"Log saved to {log_path}")
 
