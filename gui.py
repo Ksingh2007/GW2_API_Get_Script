@@ -91,6 +91,8 @@ class App:
         self.root = root
         self.selectable = [e for e in plan if e["category"] in ("static", "dynamic")]
         self.static = [e for e in self.selectable if e["category"] == "static"]
+        self.static_lang = [e for e in self.static if e["locale_aware"]]
+        self.common = [e for e in self.static if not e["locale_aware"]]
         self.dynamic = [e for e in self.selectable if e["category"] == "dynamic"]
 
         self.out_var = tk.StringVar(value="gw2_data")
@@ -137,7 +139,8 @@ class App:
 
         opt_box = ttk.LabelFrame(left, text="Options", padding=8)
         opt_box.pack(fill="x")
-        ttk.Checkbutton(opt_box, text="Language-independent data (common)", variable=self.common_var).pack(anchor="w")
+#        ttk.Checkbutton(opt_box, text="Language-independent data (common)", variable=self.common_var).pack(anchor="w")
+        ttk.Checkbutton(opt_box, text="Include common endpoints", variable=self.common_var, command=self.on_common_toggle).pack(anchor="w")
         ttk.Checkbutton(opt_box, text="Include dynamic endpoints", variable=self.dynamic_var, command=self.on_dynamic_toggle).pack(anchor="w")
 
         #Right Side
@@ -151,8 +154,15 @@ class App:
         bold = tkfont.nametofont("TkDefaultFont").copy()
         bold.configure(weight="bold")
 
+#        ttk.Label(inner, text="Static Data", font=bold).pack(anchor="w")
+ #       for e in self.static:
+  #          ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
         ttk.Label(inner, text="Static Data", font=bold).pack(anchor="w")
-        for e in self.static:
+        for e in self.static_lang:
+            ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
+        ttk.Label(inner, text="").pack()
+        ttk.Label(inner, text="Common Data", font=bold).pack(anchor="w")
+        for e in self.common:
             ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
 
         ttk.Label(inner, text="").pack()
@@ -160,6 +170,7 @@ class App:
         for e in self.dynamic:
             ttk.Checkbutton(inner, text=f"{e["path"]} ({e["group"]})",
                             variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
+            
         select_row = ttk.Frame(right)
         select_row.pack(fill="x", pady=(8, 0))
         ttk.Button(select_row, text="Select All (Static)", command=self.select_static).pack(side="left")
@@ -230,14 +241,22 @@ class App:
             self.canvas.yview_moveto(1.0)
         self.update_count()
 
+    def on_common_toggle(self):
+        ticked = self.common_var.get()
+        for e in self.common:
+            self.ep_vars[e["path"]].set(ticked)
+        self.update_count()
+
     def select_static(self):
         for e in self.static:
             self.ep_vars[e["path"]].set(True)
+        self.common_var.set(True)
         self.update_count()
 
     def clear_all(self):
         for var in self.ep_vars.values():
             var.set(False)
+        self.common_var.set(False)
         self.dynamic_var.set(False)
         self.update_count()
 
@@ -285,8 +304,10 @@ class App:
 
     def start(self):
         langs = [code for code in LANGUAGES if self.lang_vars[code].get()]
-        include_common = self.common_var.get()
         selected = [e for e in self.selectable if self.ep_vars[e["path"]].get()]
+        include_common = any(not e["locale_aware"] for e in selected) 
+        #include_common = self.common_var.get()
+        #selected = [e for e in self.selectable if self.ep_vars[e["path"]].get()]
 
         problem, warning = check_selection(selected, langs, include_common)
         if problem:
