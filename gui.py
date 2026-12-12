@@ -139,12 +139,11 @@ class App:
 
         opt_box = ttk.LabelFrame(left, text="Options", padding=8)
         opt_box.pack(fill="x")
-#        ttk.Checkbutton(opt_box, text="Language-independent data (common)", variable=self.common_var).pack(anchor="w")
-        ttk.Checkbutton(opt_box, text="Include common endpoints", variable=self.common_var, command=self.on_common_toggle).pack(anchor="w")
-        ttk.Checkbutton(opt_box, text="Include dynamic endpoints", variable=self.dynamic_var, command=self.on_dynamic_toggle).pack(anchor="w")
+        ttk.Checkbutton(opt_box, text="Include Common Endpoints", variable=self.common_var, command=self.on_common_toggle).pack(anchor="w")
+        ttk.Checkbutton(opt_box, text="Include Dynamic Endpoints", variable=self.dynamic_var, command=self.on_dynamic_toggle).pack(anchor="w")
 
         #Right Side
-        right = ttk.LabelFrame(top, text="Endpoints to Download", padding=8)
+        right = ttk.LabelFrame(top, text="Endpoints Available to Download", padding=8)
         right.pack(side="left", fill="both", expand=True, padx=(10, 0))
 
         list_area = ttk.Frame(right)
@@ -154,9 +153,6 @@ class App:
         bold = tkfont.nametofont("TkDefaultFont").copy()
         bold.configure(weight="bold")
 
-#        ttk.Label(inner, text="Static Data", font=bold).pack(anchor="w")
- #       for e in self.static:
-  #          ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
         ttk.Label(inner, text="Static Data", font=bold).pack(anchor="w")
         for e in self.static_lang:
             ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
@@ -166,7 +162,7 @@ class App:
             ttk.Checkbutton(inner, text=e["path"], variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
 
         ttk.Label(inner, text="").pack()
-        ttk.Label(inner, text="Dynamic Data (Chnages often, unticked by default)", font=bold).pack(anchor="w")
+        ttk.Label(inner, text="Dynamic Data (Changes Often)", font=bold).pack(anchor="w")
         for e in self.dynamic:
             ttk.Checkbutton(inner, text=f"{e["path"]} ({e["group"]})",
                             variable=self.ep_vars[e["path"]], command=self.update_count).pack(anchor="w")
@@ -177,7 +173,7 @@ class App:
         ttk.Button(select_row, text="Clear All", command=self.clear_all).pack(side="left", padx=(6,0))
         ttk.Label(select_row, textvariable=self.count_var).pack(side="right")
 
-        #button
+        #buttons
         row = ttk.Frame(root, padding=(10, 0))
         row.pack(fill="x")
         self.start_btn = ttk.Button(row, text="Start", command=self.start)
@@ -228,7 +224,7 @@ class App:
 
     #Smaller Buttons
     def browse(self):
-        folder = filedialog.askdirectory(title="Choose the output Folder")
+        folder = filedialog.askdirectory(title="Choose the Output Folder")
         if folder:
             self.out_var.set(folder)
 
@@ -306,8 +302,6 @@ class App:
         langs = [code for code in LANGUAGES if self.lang_vars[code].get()]
         selected = [e for e in self.selectable if self.ep_vars[e["path"]].get()]
         include_common = any(not e["locale_aware"] for e in selected) 
-        #include_common = self.common_var.get()
-        #selected = [e for e in self.selectable if self.ep_vars[e["path"]].get()]
 
         problem, warning = check_selection(selected, langs, include_common)
         if problem:
@@ -315,20 +309,6 @@ class App:
             return
         if warning and not messagebox.askokcancel("Some endpoints will be skipped", warning + "\n\nStart anyway?"):
             return
-
-   #     will_download = [
-    #        e for e in selected
-     #       if (e["locale_aware"] and langs) or (not e["locale_aware"] and include_common)
-      #  ]
-
-       # if not will_download:
-        #    messagebox.showinfo(
-         #       "Nothing Selected",
-          #      "Nothing to Download with These Settings. \n \n"
-           #     "Tick at least one Endpoint, and either a language or the\n"
-            #    "language-independent option"
-            #)
-            #return
 
         try:
             self.out_root = Path(self.out_var.get().strip() or "gw2_data")
